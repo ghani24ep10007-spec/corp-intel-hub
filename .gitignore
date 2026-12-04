@@ -1,0 +1,12 @@
+node_modules/
+.vercel/
+.wrangler/
+vault-files/
+.env
+.env.local
+*ADMIN_ACCESS*
+*CREDENTIALS*
+*.key
+*.pem
+.vercel
+.env*

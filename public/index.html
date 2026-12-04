@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CorpIntel Hub — Data PT Dalam & Luar Negeri, Role Admin & File Vault</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    @media print { .no-print { display: none !important; } body { background: #fff !important; } }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+
+  <!-- ==================== 1. LOGIN PAGE (RBAC GATE) ==================== -->
+  <section id="loginView" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#1E3A5F] via-slate-900 to-slate-950">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full p-7 sm:p-8 space-y-6">
+      <div class="space-y-1.5">
+        <div class="inline-flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-[#1E3A5F] bg-sky-50 border border-sky-200 px-3 py-1 rounded-full">
+          <span>HMAC-SHA256 Serverless Auth</span> • <span>RBAC Portal</span>
+        </div>
+        <h1 class="text-2xl font-extrabold text-slate-900">CorpIntel Industrial Hub</h1>
+        <p class="text-xs text-slate-500">Masuk untuk mengakses data riil perusahaan/PT (IDX &amp; Global), input korporat, serta Folder File Khusus Admin.</p>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Username</label>
+          <input id="inUser" type="text" required value="admin" placeholder="admin atau analyst" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#1E3A5F]" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Password</label>
+          <input id="inPass" type="password" required placeholder="Masukkan password..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#1E3A5F]" />
+        </div>
+        <div id="loginErr" class="hidden text-xs font-semibold text-orange-700 bg-orange-50 border border-orange-200 rounded-xl p-3"></div>
+        <button type="submit" class="w-full bg-[#1E3A5F] hover:bg-slate-800 text-white font-extrabold text-sm py-3 rounded-xl shadow transition">
+          Masuk ke Dashboard Industri
+        </button>
+      </form>
+
+      <div class="pt-4 border-t border-slate-200 space-y-2 text-[11px] text-slate-500">
+        <div class="font-bold text-slate-700">Pilih Cepat Role Pengujian:</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="fillCred('admin','GhaniAdmin2026!')" class="border border-slate-200 hover:border-[#1E3A5F] rounded-xl p-2 text-left transition">
+            <div class="font-extrabold text-[#1E3A5F]">🛡️ Role ADMIN</div>
+            <div class="text-[10px]">Full Input + File Vault</div>
+          </button>
+          <button type="button" onclick="fillCred('analyst','GhaniAnalyst2026!')" class="border border-slate-200 hover:border-slate-400 rounded-xl p-2 text-left transition">
+            <div class="font-extrabold text-slate-700">📊 Role ANALYST</div>
+            <div class="text-[10px]">Read-Only + Ekspor</div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. MAIN APPLICATION VIEW ==================== -->
+  <div id="appView" class="hidden max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Header -->
+    <header class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+          <span id="roleBadge" class="mono text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-[#1E3A5F] text-white">ROLE</span>
+          <span id="userLabel" class="text-xs font-semibold text-slate-600">-</span>
+          <span id="relayBadge" class="mono text-[10px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded">VERCEL-EDGE</span>
+        </div>
+        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Industrial Corporate Intelligence &amp; File Vault</h1>
+        <p class="text-xs text-slate-500">Data riil emiten PT Dalam Negeri (IDX) &amp; Perusahaan Global, Input CRUD, Brankas Folder Khusus, dan Visualisasi Eksekutif.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 no-print">
+        <button id="tabBtnLive" onclick="switchTab('live')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#1E3A5F] text-white">1. Data PT Riil</button>
+        <button id="tabBtnInput" onclick="switchTab('input')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700">2. Input &amp; Output PT</button>
+        <button id="tabBtnVault" onclick="switchTab('vault')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700">3. Folder File Khusus</button>
+        <button onclick="window.print()" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-800">🖨️ PDF</button>
+        <button onclick="logout()" class="px-3 py-2 rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white">Keluar</button>
+      </div>
+    </header>
+
+    <!-- ==================== TAB 1: DATA RIIL PT DALAM & LUAR NEGERI ==================== -->
+    <main id="tabLive" class="space-y-6">
+      <!-- Search Bar PT / Perusahaan Global -->
+      <section class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 no-print">
+        <div class="flex flex-col md:flex-row gap-2">
+          <input id="corpSearchInput" type="text" placeholder="Cari PT Dalam Negeri / Global (mis. BBCA, Telkom, Pertamina, Apple, Tesla, Samsung, Toyota)..." class="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#1E3A5F]" />
+          <button onclick="searchCorp()" class="bg-[#1E3A5F] hover:bg-slate-800 text-white font-bold text-xs px-5 py-2.5 rounded-xl">🔍 Cari Data Riil</button>
+          <button onclick="loadFeatured()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-4 py-2.5 rounded-xl">↻ Refresh Bursa</button>
+        </div>
+        <div id="searchResults" class="hidden flex flex-wrap gap-2 pt-1"></div>
+      </section>
+
+      <!-- 4 KPI Executive Tiles -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4">
+          <div class="text-xs font-semibold text-slate-500">Perusahaan Terpilih</div>
+          <div id="kpiName" class="text-base font-extrabold text-slate-900 mt-1 truncate">Memuat...</div>
+          <div id="kpiTicker" class="mono text-xs text-[#1E3A5F] font-bold mt-0.5">-</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-4">
+          <div class="text-xs font-semibold text-slate-500">Harga Saham Riil</div>
+          <div id="kpiPrice" class="mono text-2xl font-extrabold text-[#1E3A5F] mt-1">-</div>
+          <div id="kpiIdr" class="mono text-[11px] text-slate-500 mt-0.5">Setara IDR: -</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-4">
+          <div class="text-xs font-semibold text-slate-500">Perubahan Harian</div>
+          <div id="kpiChg" class="mono text-2xl font-extrabold mt-1">-</div>
+          <div id="kpiRange" class="text-[11px] text-slate-500 mt-0.5">52W: -</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-4">
+          <div class="text-xs font-semibold text-slate-500">Bursa &amp; Volume</div>
+          <div id="kpiExch" class="text-sm font-extrabold text-slate-900 mt-1 truncate">-</div>
+          <div id="kpiVol" class="mono text-[11px] text-slate-500 mt-0.5">Vol: -</div>
+        </div>
+      </section>
+
+      <!-- 2 Grafik Eksekutif (Diverging Bar + Focused 30D Line) -->
+      <section class="grid lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 space-y-2">
+          <span class="inline-block text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-2 py-0.5 rounded">Batang Horizontal Terurut • Mulai 0%</span>
+          <h2 id="titleFeatChart" class="text-sm font-extrabold text-slate-900">Perubahan Harian 12 PT IDX &amp; Perusahaan Global (%)</h2>
+          <p class="text-[11px] text-slate-500">Navy = penguatan tertinggi • <span class="text-orange-600 font-bold">Oranye = penurunan</span> • Abu-abu = stabil</p>
+          <div class="h-64"><canvas id="chartFeatured"></canvas></div>
+        </div>
+
+        <div class="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 space-y-2">
+          <span class="inline-block text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-2 py-0.5 rounded">Line Chart Fokus • Tren 1 Bulan Riil</span>
+          <h2 id="titleTrendChart" class="text-sm font-extrabold text-slate-900">Pergerakan Harga Saham 30 Hari Terakhir</h2>
+          <p class="text-[11px] text-slate-500">Sumber langsung bursa resmi (IDX / NASDAQ / KRX / HKEX / TSE)</p>
+          <div class="h-64"><canvas id="chartTrend"></canvas></div>
+        </div>
+      </section>
+
+      <!-- Tabel 12 PT Utama + Profil Wikipedia & Berita GDELT -->
+      <section class="grid lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-sm text-slate-900">Daftar PT Dalam Negeri (IDX) &amp; Global (Klik untuk Bedah)</h3>
+            <button onclick="exportFeaturedCsv()" class="text-xs font-bold text-[#1E3A5F] hover:underline no-print">⬇ Ekspor CSV</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500">
+                  <th class="py-2">Perusahaan / PT</th>
+                  <th class="py-2">Cakupan</th>
+                  <th class="py-2 text-right">Harga</th>
+                  <th class="py-2 text-right">Setara IDR</th>
+                  <th class="py-2 text-right">Harian</th>
+                </tr>
+              </thead>
+              <tbody id="featuredTable" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div>
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-sm text-slate-900">Profil Resmi &amp; Berita Terkini</h3>
+              <a id="officialLink" href="#" target="_blank" class="text-[11px] font-bold text-[#1E3A5F] hover:underline">Buka Profil Bursa →</a>
+            </div>
+            <p id="corpWiki" class="text-xs text-slate-600 mt-2 leading-relaxed">Memuat profil...</p>
+          </div>
+          <div class="pt-3 border-t border-slate-200 space-y-2">
+            <div class="text-xs font-bold text-slate-700">Berita Korporasi Global (GDELT 2.0)</div>
+            <div id="corpNews" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== TAB 2: DATA INPUT & OUTPUT PT (ROLE ADMIN CRUD) ==================== -->
+    <main id="tabInput" class="hidden space-y-6">
+      <div class="grid lg:grid-cols-12 gap-6">
+        <!-- Form Input Data Perusahaan -->
+        <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-orange-700 bg-orange-50 px-2 py-0.5 rounded">Role Admin Only (CRUD)</span>
+            <h2 class="text-base font-extrabold text-slate-900 mt-1">Input Data Industri / PT Kustom</h2>
+            <p class="text-xs text-slate-500">Tambahkan data internal PT atau hasil survei lapangan untuk langsung masuk ke grafik eksekutif &amp; laporan CSV/JSON.</p>
+          </div>
+          <div id="adminInputLock" class="hidden bg-orange-50 border border-orange-200 text-orange-800 text-xs font-semibold p-3 rounded-xl">
+            Mode ANALYST (Read-Only): Login sebagai <strong>admin</strong> untuk menambah atau menghapus data input perusahaan.
+          </div>
+          <form id="corpInputForm" class="space-y-3 text-xs">
+            <div>
+              <label class="font-bold text-slate-700">Nama Perusahaan / PT *</label>
+              <input name="nama" required placeholder="Contoh: PT Pertamina (Persero)" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-bold text-slate-700">Kode / Ticker *</label>
+                <input name="kode" required placeholder="PERTAMINA / BBCA.JK" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2 uppercase" />
+              </div>
+              <div>
+                <label class="font-bold text-slate-700">Negara *</label>
+                <input name="negara" required value="Indonesia" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="font-bold text-slate-700">Pendapatan (Rp Miliar) *</label>
+                <input name="pendapatan" type="number" step="0.1" required placeholder="1250.5" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2" />
+              </div>
+              <div>
+                <label class="font-bold text-slate-700">Margin Laba (%) *</label>
+                <input name="margin" type="number" step="0.1" required placeholder="18.5" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2" />
+              </div>
+            </div>
+            <div>
+              <label class="font-bold text-slate-700">Sektor &amp; Catatan Audit</label>
+              <input name="sektor" placeholder="Energi / Manufaktur / Teknologi" class="w-full mt-1 border border-slate-300 rounded-xl px-3 py-2" />
+            </div>
+            <button id="btnSubmitCorp" type="submit" class="w-full bg-[#1E3A5F] hover:bg-slate-800 text-white font-extrabold py-2.5 rounded-xl">
+              + Simpan ke Database Input PT
+            </button>
+          </form>
+        </div>
+
+        <!-- Output Grafik & Tabel Data Input -->
+        <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 id="titleInputChart" class="text-base font-extrabold text-slate-900">Output Visual: Margin Laba Perusahaan Input (%)</h2>
+              <p class="text-[11px] text-slate-500">Batang horizontal terurut mulai 0 • Oranye menyorot margin &lt; 10%</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="exportCustomRecords('csv')" class="bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded-lg">⬇ Output CSV</button>
+              <button onclick="exportCustomRecords('json')" class="bg-slate-100 border border-slate-300 text-slate-800 text-xs font-bold px-3 py-1.5 rounded-lg">⬇ Output JSON</button>
+            </div>
+          </div>
+          <div class="h-56"><canvas id="chartCustomInput"></canvas></div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500">
+                  <th class="py-1.5">Perusahaan</th>
+                  <th class="py-1.5">Negara</th>
+                  <th class="py-1.5 text-right">Pendapatan</th>
+                  <th class="py-1.5 text-right">Margin</th>
+                  <th class="py-1.5 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="customRecordTable" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== TAB 3: FOLDER FILE KHUSUS (BRANKAS ADMIN) ==================== -->
+    <main id="tabVault" class="hidden space-y-6">
+      <div class="grid lg:grid-cols-12 gap-6">
+        <!-- Sidebar 4 Folder Khusus + Upload -->
+        <div class="lg:col-span-4 bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#1E3A5F] bg-sky-50 px-2 py-0.5 rounded">E:\Server\Projects\corp-intel-hub\vault-files</span>
+            <h2 class="text-base font-extrabold text-slate-900 mt-1">Folder File Khusus Industri</h2>
+          </div>
+          <div id="vaultFolderList" class="space-y-2 text-xs"></div>
+
+          <div id="vaultUploadBox" class="pt-3 border-t border-slate-200 space-y-2">
+            <label class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-[#1E3A5F] bg-slate-50 rounded-xl p-4 cursor-pointer text-center">
+              <span class="text-xs font-extrabold text-[#1E3A5F]">📂 Unggah File (.CSV / .JSON / .MD / .TXT)</span>
+              <span class="text-[10px] text-slate-500 mt-1">Masuk ke folder aktif &amp; otomatis bisa digrafikkan</span>
+              <input id="vaultFileInput" type="file" accept=".csv,.json,.txt,.md" class="hidden" onchange="uploadVaultFile(event)" />
+            </label>
+          </div>
+          <div id="vaultReadOnlyNote" class="hidden bg-orange-50 border border-orange-200 text-orange-800 text-xs p-3 rounded-xl">
+            Mode ANALYST: Anda dapat mengunduh &amp; melihat pratinjau file, namun unggah/hapus file hanya untuk <strong>Role ADMIN</strong>.
+          </div>
+        </div>
+
+        <!-- Isi Folder + Visualisasi File CSV/JSON + Audit Log -->
+        <div class="lg:col-span-8 space-y-5">
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 id="activeFolderTitle" class="font-extrabold text-sm text-slate-900">Isi Folder</h3>
+              <span id="vaultCount" class="mono text-xs text-slate-500">0 file</span>
+            </div>
+            <div id="vaultFileList" class="space-y-2 text-xs"></div>
+          </div>
+
+          <div id="vaultVisualCard" class="hidden bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+            <h3 id="vaultChartTitle" class="font-extrabold text-sm text-slate-900">Visualisasi Eksekutif File Terpilih</h3>
+            <div class="h-52"><canvas id="chartVaultCsv"></canvas></div>
+            <pre id="vaultRawPreview" class="mono text-[11px] bg-slate-950 text-emerald-300 p-3 rounded-xl max-h-40 overflow-auto whitespace-pre-wrap"></pre>
+          </div>
+
+          <div class="bg-slate-950 text-emerald-300 rounded-2xl p-4 space-y-2">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+              <span class="mono text-xs font-bold">ADMIN AUDIT TRAIL (APPEND-ONLY LOG)</span>
+              <span class="mono text-[10px] text-slate-400">04_Audit_Admin_Logs</span>
+            </div>
+            <pre id="auditLogBox" class="mono text-[11px] max-h-36 overflow-auto whitespace-pre-wrap"></pre>
+          </div>
+        </div>
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    if (window.ChartDataLabels) Chart.register(ChartDataLabels);
+    Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
+    Chart.defaults.plugins.datalabels = { display: false };
+
+    const TOKEN_KEY = 'corp_intel_token';
+    const USER_KEY  = 'corp_intel_user';
+    const REC_KEY   = 'corp_intel_records_v1';
+    const VAULT_KEY = 'corp_intel_vault_v1';
+    const AUDIT_KEY = 'corp_intel_audit_v1';
+
+    const VAULT_FOLDERS = [
+      { id: '01_Laporan_Keuangan', label: '01_Laporan_Keuangan', desc: 'Neraca, Laba Rugi, Arus Kas' },
+      { id: '02_Profil_PT_IDX', label: '02_Profil_PT_IDX', desc: 'Profil Emiten IDX & BUMN' },
+      { id: '03_Dataset_Global_CSV', label: '03_Dataset_Global_CSV', desc: 'Dataset CSV/JSON Industri Global' },
+      { id: '04_Audit_Admin_Logs', label: '04_Audit_Admin_Logs', desc: 'Catatan Audit & Konfigurasi' }
+    ];
+
+    let currentUser = null, activeFolder = '03_Dataset_Global_CSV';
+    let featuredList = [], activeDetail = null;
+    let chFeatured = null, chTrend = null, chCustomIn = null, chVault = null;
+
+    function fmtId(n, dec = 1) {
+      if (n === null || n === undefined || isNaN(n)) return '-';
+      return Number(n).toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+
+    function addAudit(event, detail) {
+      const logs = JSON.parse(localStorage.getItem(AUDIT_KEY) || '[]');
+      const actor = currentUser ? (currentUser.username + ' [' + currentUser.role + ']') : 'SYSTEM';
+      logs.unshift('[' + new Date().toLocaleString('id-ID') + '] ' + actor + ' | ' + event + ' -> ' + detail);
+      localStorage.setItem(AUDIT_KEY, JSON.stringify(logs.slice(0, 50)));
+      renderAudit();
+    }
+
+    function renderAudit() {
+      const logs = JSON.parse(localStorage.getItem(AUDIT_KEY) || '[]');
+      const el = document.getElementById('auditLogBox');
+      if (el) el.textContent = logs.length ? logs.join('\n') : 'Belum ada aktivitas tercatat.';
+    }
+
+    function fillCred(u, p) {
+      document.getElementById('inUser').value = u;
+      document.getElementById('inPass').value = p;
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('loginErr');
+      errBox.classList.add('hidden');
+      const username = document.getElementById('inUser').value.trim();
+      const password = document.getElementById('inPass').value;
+
+      try {
+        const res = await fetch('/api/auth?action=login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+          localStorage.setItem(TOKEN_KEY, data.token);
+          localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+          currentUser = data.user;
+          addAudit('LOGIN_SUCCESS', 'Autentikasi HMAC-SHA256 berhasil');
+          enterApp();
+        } else {
+          errBox.textContent = data.message || 'Login gagal.';
+          errBox.classList.remove('hidden');
+        }
+      } catch (err) {
+        errBox.textContent = 'Gagal menghubungi server auth: ' + err.message;
+        errBox.classList.remove('hidden');
+      }
+    });
+
+    async function checkExistingSession() {
+      const token = localStorage.getItem(TOKEN_KEY);
+      if (!token) return;
+      try {
+        const res = await fetch('/api/auth?action=status', { headers: { Authorization: 'Bearer ' + token } });
+        const data = await res.json();
+        if (data.authenticated && data.user) {
+          currentUser = data.user;
+          enterApp();
+        }
+      } catch {}
+    }
+
+    function logout() {
+      addAudit('LOGOUT', 'Sesi ditutup oleh pengguna');
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      currentUser = null;
+      document.getElementById('appView').classList.add('hidden');
+      document.getElementById('loginView').classList.remove('hidden');
+    }
+
+    function enterApp() {
+      document.getElementById('loginView').classList.add('hidden');
+      document.getElementById('appView').classList.remove('hidden');
+
+      const isAdmin = currentUser && currentUser.role === 'ADMIN';
+      document.getElementById('roleBadge').textContent = 'ROLE: ' + currentUser.role;
+      document.getElementById('roleBadge').className = 'mono text-[10px] font-extrabold px-2.5 py-1 rounded-full ' + (isAdmin ? 'bg-[#1E3A5F] text-white' : 'bg-slate-200 text-slate-800');
+      document.getElementById('userLabel').textContent = currentUser.name;
+
+      document.getElementById('adminInputLock').classList.toggle('hidden', isAdmin);
+      document.getElementById('btnSubmitCorp').disabled = !isAdmin;
+      document.getElementById('btnSubmitCorp').classList.toggle('opacity-40', !isAdmin);
+      document.getElementById('vaultUploadBox').classList.toggle('hidden', !isAdmin);
+      document.getElementById('vaultReadOnlyNote').classList.toggle('hidden', isAdmin);
+
+      seedDefaults();
+      renderAudit();
+      renderCustomRecords();
+      renderVaultFolders();
+      renderVaultFiles();
+      loadFeatured();
+    }
+
+    function switchTab(t) {
+      ['live', 'input', 'vault'].forEach(k => {
+        document.getElementById('tab' + k.charAt(0).toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== t);
+        const btn = document.getElementById('tabBtn' + k.charAt(0).toUpperCase() + k.slice(1));
+        btn.className = (k === t)
+          ? 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#1E3A5F] text-white'
+          : 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white border border-slate-300 text-slate-700';
+      });
+      if (t === 'input') renderCustomRecords();
+      if (t === 'vault') renderVaultFiles();
+    }
+
+    // ==================== TAB 1: REAL CORPORATE API ====================
+    async function loadFeatured() {
+      const res = await fetch('/api/corp?action=featured');
+      const d = await res.json();
+      if (d.status !== 'success') return;
+      featuredList = d.companies || [];
+      document.getElementById('relayBadge').textContent = d.relay || 'VERCEL-LIVE';
+
+      document.getElementById('featuredTable').innerHTML = featuredList.map(c => {
+        const up = (c.changePct || 0) >= 0;
+        const pctTxt = c.live ? ((up ? '+' : '') + fmtId(c.changePct, 2) + '%') : 'N/A';
+        return '<tr onclick="loadCorpDetail(\'' + c.symbol + '\')" class="hover:bg-slate-50 cursor-pointer transition">' +
+          '<td class="py-2"><div class="font-bold text-slate-900">' + c.name + '</div><div class="mono text-[10px] text-slate-400">' + c.symbol + ' • ' + c.sector + '</div></td>' +
+          '<td class="py-2 text-[11px] text-slate-600">' + c.scope + '</td>' +
+          '<td class="py-2 text-right mono font-bold">' + (c.price !== null ? (fmtId(c.price, 2) + ' ' + c.currency) : '-') + '</td>' +
+          '<td class="py-2 text-right mono text-slate-600">' + (c.priceIdr !== null ? ('Rp ' + Number(c.priceIdr).toLocaleString('id-ID')) : '-') + '</td>' +
+          '<td class="py-2 text-right mono font-bold ' + (up ? 'text-[#1E3A5F]' : 'text-orange-600') + '">' + pctTxt + '</td></tr>';
+      }).join('');
+
+      const liveSorted = featuredList.filter(c => c.live && c.changePct !== null).sort((a, b) => b.changePct - a.changePct);
+      if (liveSorted.length) {
+        document.getElementById('titleFeatChart').textContent = liveSorted[0].name + ' memimpin kinerja harian (' + (liveSorted[0].changePct >= 0 ? '+' : '') + fmtId(liveSorted[0].changePct, 2) + '%)';
+      }
+      const ctx = document.getElementById('chartFeatured');
+      if (chFeatured) chFeatured.destroy();
+      chFeatured = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: liveSorted.map(c => c.symbol),
+          datasets: [{
+            data: liveSorted.map(c => c.changePct),
+            backgroundColor: liveSorted.map((c, i) => c.changePct < 0 ? '#EA580C' : (i === 0 ? '#1E3A5F' : '#CBD5E1')),
+            borderRadius: 4
+          }]
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          layout: { padding: { left: 10, right: 48 } },
+          plugins: {
+            legend: { display: false },
+            datalabels: {
+              display: true,
+              anchor: c => c.dataset.data[c.dataIndex] >= 0 ? 'end' : 'start',
+              align: c => c.dataset.data[c.dataIndex] >= 0 ? 'right' : 'left',
+              color: c => c.dataset.data[c.dataIndex] < 0 ? '#EA580C' : '#1E293B',
+              font: { weight: 'bold', size: 10 },
+              formatter: v => (v >= 0 ? '+' : '') + fmtId(v, 2) + '%'
+            }
+          },
+          scales: {
+            x: { grid: { color: '#F1F5F9' }, ticks: { color: '#64748B', callback: v => v + '%' } },
+            y: { grid: { display: false }, ticks: { color: '#1E293B', font: { weight: '700', size: 10 } } }
+          }
+        }
+      });
+
+      if (!activeDetail) loadCorpDetail('BBCA.JK');
+    }
+
+    async function searchCorp() {
+      const q = document.getElementById('corpSearchInput').value.trim();
+      if (!q) return;
+      const box = document.getElementById('searchResults');
+      box.classList.remove('hidden');
+      box.innerHTML = '<span class="text-xs text-slate-500">Mencari emiten "' + q + '" di bursa global &amp; IDX...</span>';
+      const res = await fetch('/api/corp?action=search&q=' + encodeURIComponent(q));
+      const d = await res.json();
+      const list = d.results || [];
+      addAudit('SEARCH_CORP', 'Kueri: ' + q + ' (' + list.length + ' hasil)');
+      box.innerHTML = list.length
+        ? list.map(r => '<button onclick="loadCorpDetail(\'' + r.symbol + '\')" class="text-xs bg-slate-100 hover:bg-[#1E3A5F] hover:text-white border border-slate-200 px-3 py-1.5 rounded-xl font-semibold transition">' + r.name + ' <span class="mono opacity-75">(' + r.symbol + ')</span></button>').join('')
+        : '<span class="text-xs text-orange-600">Tidak ditemukan emiten publik untuk kata kunci tersebut. Coba kode ticker seperti BBCA.JK, TLKM.JK, atau NVDA.</span>';
+    }
+
+    async function loadCorpDetail(symbol) {
+      const res = await fetch('/api/corp?action=detail&symbol=' + encodeURIComponent(symbol));
+      const d = await res.json();
+      if (d.status !== 'success') return;
+      activeDetail = d;
+      const q = d.quote;
+      const up = q.changePct >= 0;
+
+      document.getElementById('kpiName').textContent = d.meta.name;
+      document.getElementById('kpiTicker').textContent = d.meta.symbol + ' • ' + d.meta.scope;
+      document.getElementById('kpiPrice').textContent = fmtId(q.price, 2) + ' ' + q.currency;
+      document.getElementById('kpiIdr').textContent = 'Setara IDR: Rp ' + Number(q.priceIdr || 0).toLocaleString('id-ID');
+      document.getElementById('kpiChg').textContent = (up ? '+' : '') + fmtId(q.changePct, 2) + '%';
+      document.getElementById('kpiChg').className = 'mono text-2xl font-extrabold mt-1 ' + (up ? 'text-[#1E3A5F]' : 'text-orange-600');
+      document.getElementById('kpiRange').textContent = '52W: ' + fmtId(q.fiftyTwoWeekLow, 0) + ' – ' + fmtId(q.fiftyTwoWeekHigh, 0);
+      document.getElementById('kpiExch').textContent = q.exchange;
+      document.getElementById('kpiVol').textContent = 'Vol: ' + Number(q.volume || 0).toLocaleString('id-ID');
+
+      document.getElementById('corpWiki').textContent = d.wiki.extract;
+      document.getElementById('officialLink').href = d.meta.officialLink;
+      document.getElementById('corpNews').innerHTML = (d.news || []).length
+        ? d.news.slice(0, 4).map(n => '<a href="' + n.url + '" target="_blank" class="block bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl p-2.5"><div class="mono text-[10px] text-orange-600">' + n.domain + '</div><div class="font-bold text-slate-900 mt-0.5 line-clamp-2">' + n.title + '</div></a>').join('')
+        : '<div class="text-slate-400">Berita terkini sedang disinkronkan.</div>';
+
+      document.getElementById('titleTrendChart').textContent = d.meta.name + ' (' + q.symbol + '): ' + fmtId(q.price, 2) + ' ' + q.currency + ' (' + (up ? '+' : '') + fmtId(q.changePct, 2) + '%)';
+      const ctx = document.getElementById('chartTrend');
+      if (chTrend) chTrend.destroy();
+      const hist = q.history || [];
+      chTrend = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: hist.map(h => h.date),
+          datasets: [{
+            data: hist.map(h => h.close),
+            borderColor: up ? '#1E3A5F' : '#EA580C',
+            backgroundColor: up ? 'rgba(30, 58, 95, 0.10)' : 'rgba(234, 88, 12, 0.10)',
+            borderWidth: 2.5, fill: true, tension: 0.25, pointRadius: 2.5
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#64748B', font: { size: 10 } } },
+            y: { grid: { color: '#F1F5F9' }, ticks: { color: '#64748B', font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    function exportFeaturedCsv() {
+      const rows = [['Symbol','Nama_PT','Cakupan','Sektor','Harga','MataUang','Setara_IDR','Perubahan_Pct']];
+      featuredList.forEach(c => rows.push([c.symbol, '"' + c.name + '"', '"' + c.scope + '"', '"' + c.sector + '"', c.price ?? '', c.currency, c.priceIdr ?? '', c.changePct ?? '']));
+      downloadFile('\uFEFF' + rows.map(r => r.join(',')).join('\n'), 'data_pt_riil_global_idx.csv', 'text/csv;charset=utf-8;');
+      addAudit('EXPORT_CSV', 'Ekspor 12 PT IDX & Global');
+    }
+
+    // ==================== TAB 2: INPUT & OUTPUT PT (ADMIN CRUD) ====================
+    function seedDefaults() {
+      if (!localStorage.getItem(REC_KEY)) {
+        const init = [
+          { id: 1, nama: 'PT Bank Central Asia Tbk', kode: 'BBCA.JK', negara: 'Indonesia', pendapatan: 108500, margin: 48.2, sektor: 'Perbankan' },
+          { id: 2, nama: 'PT Telkom Indonesia Tbk', kode: 'TLKM.JK', negara: 'Indonesia', pendapatan: 149200, margin: 16.4, sektor: 'Telekomunikasi' },
+          { id: 3, nama: 'PT Astra International Tbk', kode: 'ASII.JK', negara: 'Indonesia', pendapatan: 316600, margin: 10.7, sektor: 'Otomotif' },
+          { id: 4, nama: 'NVIDIA Corporation', kode: 'NVDA', negara: 'Amerika Serikat', pendapatan: 1980000, margin: 55.1, sektor: 'Semikonduktor' },
+          { id: 5, nama: 'PT GoTo Gojek Tokopedia Tbk', kode: 'GOTO.JK', negara: 'Indonesia', pendapatan: 15900, margin: 4.2, sektor: 'Teknologi' }
+        ];
+        localStorage.setItem(REC_KEY, JSON.stringify(init));
+      }
+      if (!localStorage.getItem(VAULT_KEY)) {
+        const initFiles = [
+          {
+            id: 'f1', folder: '03_Dataset_Global_CSV', name: 'sampel_pt_industri_2026.csv', uploadedBy: 'admin',
+            date: new Date().toLocaleDateString('id-ID'),
+            content: 'Nama_PT;Margin_Laba_Pct\nNVIDIA Corporation;55.1\nPT Bank Central Asia Tbk;48.2\nPT Bank Rakyat Indonesia Tbk;31.5\nApple Inc;26.3\nPT Telkom Indonesia Tbk;16.4\nPT Astra International Tbk;10.7\nPT GoTo Gojek Tokopedia Tbk;4.2'
+          },
+          {
+            id: 'f2', folder: '02_Profil_PT_IDX', name: 'ringkasan_emiten_idx.md', uploadedBy: 'admin',
+            date: new Date().toLocaleDateString('id-ID'),
+            content: '# Ringkasan Emiten IDX Unggulan\n- BBCA.JK: Perbankan swasta terbesar di Indonesia\n- BBRI.JK: Fokus UMKM & kredit mikro nasional\n- TLKM.JK: Infrastruktur telekomunikasi & pusat data'
+          }
+        ];
+        localStorage.setItem(VAULT_KEY, JSON.stringify(initFiles));
+      }
+    }
+
+    document.getElementById('corpInputForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!currentUser || currentUser.role !== 'ADMIN') return alert('Akses ditolak: hanya Role ADMIN yang dapat menambah data.');
+      const fd = Object.fromEntries(new FormData(e.target).entries());
+      const recs = JSON.parse(localStorage.getItem(REC_KEY) || '[]');
+      recs.push({
+        id: Date.now(),
+        nama: fd.nama.trim(),
+        kode: fd.kode.trim().toUpperCase(),
+        negara: fd.negara.trim(),
+        pendapatan: Number(fd.pendapatan),
+        margin: Number(fd.margin),
+        sektor: fd.sektor.trim() || 'Industri'
+      });
+      localStorage.setItem(REC_KEY, JSON.stringify(recs));
+      addAudit('INPUT_CORP', 'Tambah PT: ' + fd.nama + ' (' + fd.kode + ')');
+      e.target.reset();
+      renderCustomRecords();
+    });
+
+    function deleteCustomRecord(id) {
+      if (!currentUser || currentUser.role !== 'ADMIN') return;
+      const recs = JSON.parse(localStorage.getItem(REC_KEY) || '[]').filter(r => r.id !== id);
+      localStorage.setItem(REC_KEY, JSON.stringify(recs));
+      addAudit('DELETE_CORP', 'Hapus record ID ' + id);
+      renderCustomRecords();
+    }
+
+    function renderCustomRecords() {
+      const isAdmin = currentUser && currentUser.role === 'ADMIN';
+      const recs = JSON.parse(localStorage.getItem(REC_KEY) || '[]').sort((a, b) => b.margin - a.margin);
+      document.getElementById('customRecordTable').innerHTML = recs.map(r =>
+        '<tr><td class="py-1.5 font-bold text-slate-900">' + r.nama + ' <span class="mono text-[10px] text-slate-400">(' + r.kode + ')</span></td>' +
+        '<td class="py-1.5 text-slate-600">' + r.negara + '</td>' +
+        '<td class="py-1.5 text-right mono">Rp' + fmtId(r.pendapatan, 1) + ' M</td>' +
+        '<td class="py-1.5 text-right mono font-bold ' + (r.margin < 10 ? 'text-orange-600' : 'text-[#1E3A5F]') + '">' + fmtId(r.margin, 1) + '%</td>' +
+        '<td class="py-1.5 text-right">' + (isAdmin ? '<button onclick="deleteCustomRecord(' + r.id + ')" class="text-orange-600 hover:underline font-bold">Hapus</button>' : '<span class="text-slate-400">Locked</span>') + '</td></tr>'
+      ).join('');
+
+      if (recs.length) {
+        document.getElementById('titleInputChart').textContent = recs[0].nama + ' mencatat margin tertinggi (' + fmtId(recs[0].margin, 1) + '%)';
+      }
+      const ctx = document.getElementById('chartCustomInput');
+      if (chCustomIn) chCustomIn.destroy();
+      chCustomIn = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: recs.map(r => r.nama.slice(0, 26)),
+          datasets: [{
+            data: recs.map(r => r.margin),
+            backgroundColor: recs.map((r, i) => r.margin < 10 ? '#EA580C' : (i === 0 ? '#1E3A5F' : '#CBD5E1')),
+            borderRadius: 5
+          }]
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          layout: { padding: { right: 48 } },
+          plugins: {
+            legend: { display: false },
+            datalabels: { display: true, anchor: 'end', align: 'right', color: '#1E293B', font: { weight: 'bold', size: 10 }, formatter: v => fmtId(v, 1) + '%' }
+          },
+          scales: { x: { beginAtZero: true, display: false }, y: { grid: { display: false }, ticks: { color: '#1E293B', font: { size: 10, weight: '600' } } } }
+        }
+      });
+    }
+
+    function exportCustomRecords(fmt) {
+      const recs = JSON.parse(localStorage.getItem(REC_KEY) || '[]');
+      if (fmt === 'json') {
+        downloadFile(JSON.stringify(recs, null, 2), 'output_input_pt_admin.json', 'application/json');
+      } else {
+        const rows = [['Nama_PT','Kode','Negara','Sektor','Pendapatan_RpM','Margin_Pct']];
+        recs.forEach(r => rows.push(['"' + r.nama + '"', r.kode, '"' + r.negara + '"', '"' + r.sektor + '"', r.pendapatan, r.margin]));
+        downloadFile('\uFEFF' + rows.map(r => r.join(',')).join('\n'), 'output_input_pt_admin.csv', 'text/csv;charset=utf-8;');
+      }
+      addAudit('EXPORT_INPUT_' + fmt.toUpperCase(), recs.length + ' perusahaan diekspor');
+    }
+
+    // ==================== TAB 3: FOLDER FILE KHUSUS (BRANKAS) ====================
+    function renderVaultFolders() {
+      document.getElementById('vaultFolderList').innerHTML = VAULT_FOLDERS.map(f =>
+        '<button onclick="activeFolder=\'' + f.id + '\';renderVaultFolders();renderVaultFiles()" class="w-full text-left p-3 rounded-xl border transition ' +
+        (activeFolder === f.id ? 'bg-[#1E3A5F] text-white border-[#1E3A5F]' : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200') + '">' +
+        '<div class="font-extrabold">📁 ' + f.label + '</div>' +
+        '<div class="text-[10px] ' + (activeFolder === f.id ? 'text-sky-200' : 'text-slate-500') + '">' + f.desc + '</div></button>'
+      ).join('');
+    }
+
+    function renderVaultFiles() {
+      const isAdmin = currentUser && currentUser.role === 'ADMIN';
+      const allFiles = JSON.parse(localStorage.getItem(VAULT_KEY) || '[]');
+      const inFolder = allFiles.filter(f => f.folder === activeFolder);
+      document.getElementById('activeFolderTitle').textContent = '📁 ' + activeFolder;
+      document.getElementById('vaultCount').textContent = inFolder.length + ' file';
+      document.getElementById('vaultFileList').innerHTML = inFolder.length
+        ? inFolder.map(f =>
+          '<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3">' +
+            '<div><div class="font-bold text-slate-900">📄 ' + f.name + '</div><div class="text-[10px] text-slate-500">Oleh: ' + f.uploadedBy + ' • ' + f.date + '</div></div>' +
+            '<div class="flex gap-2">' +
+              '<button onclick="previewVaultFile(\'' + f.id + '\')" class="bg-[#1E3A5F] text-white font-bold px-2.5 py-1 rounded-lg">Visualkan / Lihat</button>' +
+              '<button onclick="downloadVaultFile(\'' + f.id + '\')" class="bg-slate-200 text-slate-800 font-bold px-2.5 py-1 rounded-lg">Unduh</button>' +
+              (isAdmin ? '<button onclick="deleteVaultFile(\'' + f.id + '\')" class="bg-orange-100 text-orange-700 font-bold px-2.5 py-1 rounded-lg">Hapus</button>' : '') +
+            '</div></div>'
+        ).join('')
+        : '<div class="text-slate-400 py-4 text-center">Belum ada file di folder ini. Unggah file CSV/JSON/MD dari panel kiri.</div>';
+    }
+
+    function uploadVaultFile(ev) {
+      if (!currentUser || currentUser.role !== 'ADMIN') return alert('Hanya Role ADMIN yang dapat mengunggah file.');
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const all = JSON.parse(localStorage.getItem(VAULT_KEY) || '[]');
+        const item = { id: 'f_' + Date.now(), folder: activeFolder, name: file.name, uploadedBy: currentUser.username, date: new Date().toLocaleDateString('id-ID'), content: String(reader.result) };
+        all.unshift(item);
+        localStorage.setItem(VAULT_KEY, JSON.stringify(all));
+        addAudit('VAULT_UPLOAD', file.name + ' -> ' + activeFolder);
+        renderVaultFiles();
+        previewVaultFile(item.id);
+      };
+      reader.readAsText(file);
+    }
+
+    function previewVaultFile(id) {
+      const f = JSON.parse(localStorage.getItem(VAULT_KEY) || '[]').find(x => x.id === id);
+      if (!f) return;
+      document.getElementById('vaultVisualCard').classList.remove('hidden');
+      document.getElementById('vaultChartTitle').textContent = 'Pratinjau & Visualisasi: ' + f.name;
+      document.getElementById('vaultRawPreview').textContent = f.content.slice(0, 2500);
+
+      // Coba render grafik otomatis jika file CSV/JSON memiliki kolom teks + angka
+      let pairs = [];
+      try {
+        if (f.name.toLowerCase().endsWith('.json')) {
+          const parsed = JSON.parse(f.content);
+          const arr = Array.isArray(parsed) ? parsed : [parsed];
+          if (arr.length) {
+            const keys = Object.keys(arr[0]);
+            const numKey = keys.find(k => typeof arr[0][k] === 'number');
+            const lblKey = keys.find(k => typeof arr[0][k] === 'string') || keys[0];
+            if (numKey) pairs = arr.map(r => [String(r[lblKey]).slice(0, 26), Number(r[numKey])]);
+          }
+        } else if (f.name.toLowerCase().endsWith('.csv')) {
+          const lines = f.content.split(/\r?\n/).filter(l => l.trim());
+          if (lines.length >= 2) {
+            const delim = lines[0].split(';').length > lines[0].split(',').length ? ';' : ',';
+            const rows = lines.slice(1).map(l => l.split(delim).map(v => v.replace(/^"|"$/g, '').trim()));
+            const numIdx = rows[0].findIndex((v, i) => i > 0 && !isNaN(Number(v.replace(',', '.'))));
+            if (numIdx > 0) pairs = rows.map(r => [r[0].slice(0, 26), Number(r[numIdx].replace(',', '.'))]).filter(p => !isNaN(p[1]));
+          }
+        }
+      } catch {}
+
+      const ctx = document.getElementById('chartVaultCsv');
+      if (chVault) chVault.destroy();
+      pairs = pairs.sort((a, b) => b[1] - a[1]).slice(0, 8);
+      if (pairs.length) {
+        chVault = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: pairs.map(p => p[0]),
+            datasets: [{ data: pairs.map(p => p[1]), backgroundColor: pairs.map((p, i) => p[1] < 0 ? '#EA580C' : (i === 0 ? '#1E3A5F' : '#CBD5E1')), borderRadius: 5 }]
+          },
+          options: {
+            indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+            layout: { padding: { right: 48 } },
+            plugins: { legend: { display: false }, datalabels: { display: true, anchor: 'end', align: 'right', color: '#1E293B', font: { size: 10, weight: 'bold' }, formatter: v => fmtId(v, 1) } },
+            scales: { x: { beginAtZero: true, display: false }, y: { grid: { display: false }, ticks: { color: '#1E293B', font: { size: 10 } } } }
+          }
+        });
+      }
+    }
+
+    function downloadVaultFile(id) {
+      const f = JSON.parse(localStorage.getItem(VAULT_KEY) || '[]').find(x => x.id === id);
+      if (f) { downloadFile(f.content, f.name, 'text/plain;charset=utf-8;'); addAudit('VAULT_DOWNLOAD', f.name); }
+    }
+
+    function deleteVaultFile(id) {
+      if (!currentUser || currentUser.role !== 'ADMIN') return;
+      const all = JSON.parse(localStorage.getItem(VAULT_KEY) || '[]').filter(x => x.id !== id);
+      localStorage.setItem(VAULT_KEY, JSON.stringify(all));
+      addAudit('VAULT_DELETE', 'Hapus file ID ' + id);
+      renderVaultFiles();
+    }
+
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+    }
+
+    checkExistingSession();
+  </script>
+</body>
+</html>
