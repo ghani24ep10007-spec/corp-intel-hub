@@ -1,8 +1,12 @@
 {
-  "name": "corp-intel-hub",
-  "version": "1.0.0",
+  "name": "ghani-corp-intel-hub",
+  "version": "7.0.0",
+  "type": "module",
   "private": true,
   "engines": {
-    "node": "22.x"
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs"
   }
 }

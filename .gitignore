@@ -10,3 +10,10 @@ vault-files/
 *.pem
 .vercel
 .env*
+# [Security Hardening - Auto Added]
+.env.*.local
+.env.supabase.generated
+*.sqlite
+*.db
+supabase-master.env
+.next/
